@@ -15,7 +15,7 @@ from avanzado import scientific
 from indicadores import rates, comparison
 BASE_DIR=Path(__file__).parent
 DATA=BASE_DIR/'data'/'accidentes.xlsx'
-VERSION='10.0'
+VERSION='11.0'
 st.set_page_config(page_title='Laboratorio Nacional de Siniestralidad Vial',page_icon='🗺️',layout='wide')
 st.markdown("""<style>.block-container{padding-top:1.1rem;max-width:1550px}h1,h2,h3{letter-spacing:-.025em}</style>""",unsafe_allow_html=True)
 st.title('Laboratorio Nacional de Siniestralidad Vial')
@@ -62,7 +62,7 @@ except Exception as e:
 st.caption('Límite: '+geometry_source)
 source_type=st.radio('Fuente de accidentes',['Base municipal / transparencia','Microdatos INEGI ATUS'],horizontal=True)
 local_path=BASE_DIR/'data'/'municipios'/f'{municipio}.xlsx';default=local_path if local_path.exists() else (DATA if municipio=='11017' else None)
-summary=None
+atus_summary=None
 if source_type.startswith('Microdatos'):
     uploaded=st.file_uploader('CSV o ZIP oficial ATUS (un archivo anual o multianual)',type=['csv','zip'],key='atus_upload')
     default=None
@@ -72,16 +72,16 @@ else:
     if uploaded and not st.checkbox('Confirmo que la base corresponde al municipio seleccionado',key='confirm_'+municipio+'_'+hashlib.sha256(uploaded.getvalue()).hexdigest()[:12]):st.stop()
 if not uploaded and not default:
     if municipal_geometry:st_folium(draw_boundary(municipal_geometry,MUNICIPIOS_POR_CLAVE[municipio]),height=550,use_container_width=True,returned_objects=[],key='empty_'+municipio)
-    st.info('No hay una base cargada para este territorio. Esto no significa cero accidentes.');st.stop()
+    st.info('No hay una base cargada para este territorio. Esto no significa cero accidentes.');denom=rates(None,municipio,source_type,{});comparison(None,denom,municipio,MUNICIPIOS_POR_CLAVE);st.stop()
 raw=uploaded.getvalue() if uploaded else default.read_bytes();filename=uploaded.name if uploaded else default.name
 try:
     if source_type.startswith('Microdatos'):
-        table,summary=load_atus(raw,filename,municipio)
+        table,atus_summary=load_atus(raw,filename,municipio)
     else:table=load_table(raw,filename)
 except Exception as e:st.error(f'No se pudo leer la base: {e}');st.stop()
 if table.empty:
     if municipal_geometry:st_folium(draw_boundary(municipal_geometry,MUNICIPIOS_POR_CLAVE[municipio]),height=550,use_container_width=True,returned_objects=[],key='empty_data_'+municipio)
-    st.info('El archivo no contiene filas de accidentes para esta clave. No se acredita un cero oficial.');comparison(summary);st.stop()
+    st.info('El archivo no contiene filas de accidentes para esta clave. No se acredita un cero oficial.');denom=rates(None,municipio,source_type,{});comparison(atus_summary,denom,municipio,MUNICIPIOS_POR_CLAVE);st.stop()
 with st.expander('Homologación y diccionario de categorías'):
     hom=st.checkbox('Aplicar equivalencias conservadoras',value=True)
     eq={k:v.copy() for k,v in DEFAULT_EQ.items()} if hom else {}
@@ -113,14 +113,14 @@ with st.expander('Detalle de auditoría y calidad'):
     quality=pd.DataFrame({'Campo':TEXT+['Fecha','Hora','Coordenadas verificadas'],'Disponibles':[int(full[k+' limpio'].ne('Sin dato').sum()) for k in TEXT]+[int(full.FECHA.notna().sum()),int(full.Hora.notna().sum()),int(classified.geo_ok.sum())]});quality['%']=quality.Disponibles/len(full)*100
     st.plotly_chart(px.bar(quality,x='%',y='Campo',orientation='h',range_x=[0,100]),use_container_width=True);st.caption(f'Filas candidatas a duplicado exacto: {full.duplicado_candidato.sum():,}; no se eliminan automáticamente. Los candidatos pueden representar eventos distintos.')
     audit_cols=['fila_excel','FECHA','LATITUD','LONGITUD','coord_estado'];st.download_button('Auditoría geográfica CSV',excluded[audit_cols].to_csv(index=False).encode('utf-8-sig'),'auditoria_geo.csv');st.download_button('Fechas inválidas y duplicados CSV',full.loc[full.FECHA.isna()|full.duplicado_candidato,['fila_excel','fecha_original','duplicado_candidato']].to_csv(index=False).encode('utf-8-sig'),'auditoria_fechas.csv');st.download_button('Completitud CSV',quality.to_csv(index=False).encode('utf-8-sig'),'completitud.csv')
-if classified.empty:st.warning('No hay fechas válidas');st.stop()
+if classified.empty:st.warning('No hay fechas válidas');denom=rates(None,municipio,source_type,{});comparison(atus_summary,denom,municipio,MUNICIPIOS_POR_CLAVE);st.stop()
 mode=st.radio('Universo estadístico',['Municipal: fechas válidas, incluye ubicación no verificable','Solo coordenadas dentro del municipio (compatible V8)'],horizontal=False)
 if mode.startswith('Solo'):df=classified[classified.geo_ok].copy()
 else:df=classified[~classified.coord_estado.eq('Fuera del municipio (revisar)')].copy()
 st.caption('Las coordenadas fuera del límite se excluyen por precaución. Los registros sin ubicación verificable conservan su pertenencia municipal declarada en modo municipal. Sin límite no se puede verificar la pertenencia espacial.')
 if df.empty:
     if municipal_geometry:st_folium(draw_boundary(municipal_geometry,MUNICIPIOS_POR_CLAVE[municipio]),height=450,key='no_eligible',returned_objects=[],use_container_width=True)
-    st.warning('No hay filas elegibles para este universo.');st.stop()
+    st.warning('No hay filas elegibles para este universo.');denom=rates(classified,municipio,source_type,{});comparison(atus_summary,denom,municipio,MUNICIPIOS_POR_CLAVE);st.stop()
 st.header('01 / Explorador espacial y estadístico')
 with st.expander('⚙ Filtros de investigación · abrir / cerrar',expanded=True):
     min_date,max_date=df['FECHA'].min().date(),df['FECHA'].max().date()
@@ -179,7 +179,8 @@ if municipal_geometry:
     if b.button('Quitar selección geográfica'):
         st.session_state.active_geometry=None;st.session_state.spatial_drawing=None;st.rerun()
 else:st.info('Cartografía deshabilitada: límite no disponible.')
-if sub.empty:st.warning('Sin eventos para los filtros activos. Cambia filtros o quita la zona.');st.stop()
+if sub.empty:
+    st.warning('Sin eventos para los filtros activos. Cambia filtros o quita la zona.');denom=rates(classified,municipio,source_type,{});comparison(atus_summary,denom,municipio,MUNICIPIOS_POR_CLAVE);st.stop()
 st.subheader(f'Indicadores · {MUNICIPIOS_POR_CLAVE[municipio]}')
 a,b,c,d=st.columns(4)
 a.metric('Accidentes',f'{len(sub):,}')
@@ -285,7 +286,7 @@ if any(k in sub for k in ['SEVERIDAD','LESIONADOS','FALLECIDOS']):
     for k in ['LESIONADOS','FALLECIDOS']:
         if k in sub:
             v=pd.to_numeric(sub[k],errors='coerce').where(lambda x:x>=0);st.metric(k.title()+' reportados',f'{v.sum():,.0f}' if v.notna().any() else 'Sin dato');st.caption(f'Registros con información: {v.notna().sum():,}/{len(v):,}; no se imputan faltantes.')
-rates(classified,municipio,source_type,manifest);comparison(summary)
+denom=rates(classified,municipio,source_type,manifest);comparison(atus_summary,denom,municipio,MUNICIPIOS_POR_CLAVE,manifest)
 analysis_geometry=municipal_geometry
 if municipal_geometry and st.session_state.get('active_geometry'):
     from shapely.geometry import mapping

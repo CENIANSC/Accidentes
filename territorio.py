@@ -8,7 +8,7 @@ ROOT=Path(__file__).parent/'data'
 ESTADOS=dict(zip([f'{i:02}' for i in range(1,33)],['Aguascalientes','Baja California','Baja California Sur','Campeche','Coahuila de Zaragoza','Colima','Chiapas','Chihuahua','Ciudad de México','Durango','Guanajuato','Guerrero','Hidalgo','Jalisco','México','Michoacán de Ocampo','Morelos','Nayarit','Nuevo León','Oaxaca','Puebla','Querétaro','Quintana Roo','San Luis Potosí','Sinaloa','Sonora','Tabasco','Tamaulipas','Tlaxcala','Veracruz de Ignacio de la Llave','Yucatán','Zacatecas']))
 GTO=['Abasolo','Acámbaro','San Miguel de Allende','Apaseo el Alto','Apaseo el Grande','Atarjea','Celaya','Manuel Doblado','Comonfort','Coroneo','Cortazar','Cuerámaro','Doctor Mora','Dolores Hidalgo Cuna de la Independencia Nacional','Guanajuato','Huanímaro','Irapuato','Jaral del Progreso','Jerécuaro','León','Moroleón','Ocampo','Pénjamo','Pueblo Nuevo','Purísima del Rincón','Romita','Salamanca','Salvatierra','San Diego de la Unión','San Felipe','San Francisco del Rincón','San José Iturbide','San Luis de la Paz','Santa Catarina','Santa Cruz de Juventino Rosas','Santiago Maravatío','Silao de la Victoria','Tarandacuao','Tarimoro','Tierra Blanca','Uriangato','Valle de Santiago','Victoria','Villagrán','Xichú','Yuriria']
 def fetch(path):
-    r=requests.get(BASE+path,timeout=(5,18),headers={'Accept':'application/json','User-Agent':'LaboratorioVial/10.0'});r.raise_for_status();return r.json()
+    r=requests.get(BASE+path,timeout=(5,18),headers={'Accept':'application/json','User-Agent':'LaboratorioVial/11.0'});r.raise_for_status();return r.json()
 def records(obj):
     if isinstance(obj,str):
         yield from records(json.loads(obj));return

@@ -6,7 +6,8 @@ import plotly.express as px
 import folium
 from streamlit_folium import st_folium
 from shapely.geometry import shape
-from espacial import grid_data,kde_grid,spatial_stats,clusters,grid_geojson
+from espacial import grid_data,spatial_stats,clusters,grid_geojson
+from kde_ui import kde_section
 
 def download_figure(fig,name):
     # Kaleido/Chrome no necesarios: HTML interactivo y datos; figura raster vía matplotlib aparte.
@@ -28,17 +29,7 @@ def scientific(sub,geo,geometry,manifest):
     with tabs[1]:
         if geometry is None or geo.empty:st.info('Se requieren coordenadas verificadas y límite municipal.')
         else:
-            st.markdown('**Densidad Kernel sobre malla métrica**')
-            c1,c2=st.columns(2);cell=c1.number_input('Resolución KDE (m)',100,10000,500,100);bw=c2.number_input('Ancho de banda gaussiano (m)',100,15000,1000,100)
-            st.caption('KDE aproximada por convolución gaussiana de conteos; densidad en eventos/km². No corrige efectos de borde ni exposición. Aumenta resolución de celda si el municipio es muy extenso.')
-            if st.button('Calcular KDE'):
-                try:
-                    if bw<cell:raise ValueError('Usa ancho de banda igual o mayor que la resolución.')
-                    hist,cs,origin,inv=grid_data(geo,geometry,cell);density=kde_grid(hist,cell,bw);table=pd.DataFrame({'densidad': [float(density[j,i]) for i,j,*_ in cs]});g=grid_geojson(cs,inv,table);st.session_state['kde_result']=(sig,cell,bw,g,density,origin)
-                except Exception as e:st.error(str(e))
-            r=st.session_state.get('kde_result')
-            if r and r[:3]==(sig,cell,bw):
-                _,_,_,g,density,origin=r;render_grid(g,geometry,'densidad','kde_map');st.download_button('KDE GeoJSON',json.dumps(g).encode(),'kde.geojson');manifest['KDE']={'celda_m':cell,'ancho_banda_m':bw}
+            kde_section(geo,geometry,manifest)
             st.markdown('**DBSCAN**');a,b=st.columns(2);eps=a.number_input('Radio de vecindad (m)',25,5000,150,25);mins=b.number_input('Mínimo de eventos',2,100,5)
             if st.button('Calcular DBSCAN'):
                 try:st.session_state['dbscan_result']=(sig,eps,mins,clusters(geo,geometry,eps,mins))
