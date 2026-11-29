@@ -20,7 +20,6 @@ st.set_page_config(page_title='Laboratorio Nacional de Siniestralidad Vial',page
 st.markdown("""<style>.block-container{padding-top:1.1rem;max-width:1550px}h1,h2,h3{letter-spacing:-.025em}</style>""",unsafe_allow_html=True)
 st.title('Laboratorio Nacional de Siniestralidad Vial')
 st.markdown('**Exploración geográfica y estadística para municipios y alcaldías de las 32 entidades federativas de México.**')
-st.caption('Desarrollada por Daniel A. Aguirre Ibarra (Doctorado en Logística y Dirección de la Cadena de Suministro | UPAEP), con el apoyo del Observatorio Ciudadano de Irapuato. · V10')
 get_catalog=st.cache_data(ttl=3600,show_spinner='Consultando catálogo municipal…')(catalog)
 get_boundary=st.cache_data(ttl=3600,show_spinner='Consultando límite municipal…')(boundary)
 classify_coordinates=st.cache_data(show_spinner='Validando coordenadas…')(classify_impl)

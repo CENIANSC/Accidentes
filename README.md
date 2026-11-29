@@ -1,6 +1,6 @@
 # Laboratorio Nacional de Siniestralidad Vial · V10.0
 
-Plataforma Streamlit para análisis estadístico y geoespacial en las 32 entidades federativas de México. Desarrollada por **Daniel A. Aguirre Ibarra** (Doctorado en Logística y Dirección de la Cadena de Suministro | UPAEP), con el apoyo del **Observatorio Ciudadano de Irapuato**.
+Plataforma Streamlit para análisis estadístico y geoespacial en las 32 entidades federativas de México.
 
 ## Actualizar desde GitHub Desktop
 
