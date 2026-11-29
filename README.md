@@ -1,36 +1,60 @@
-# Observatorio de Accidentes de Tránsito · Guanajuato V8
+# Laboratorio Nacional de Siniestralidad Vial · V10.0
 
-Plataforma de análisis para los **46 municipios de Guanajuato**.
+Plataforma Streamlit para análisis estadístico y geoespacial en las 32 entidades federativas de México. Desarrollada por **Daniel A. Aguirre Ibarra** (Doctorado en Logística y Dirección de la Cadena de Suministro | UPAEP), con el apoyo del **Observatorio Ciudadano de Irapuato**.
 
-Desarrollada por **Daniel A. Aguirre Ibarra** (Doctorado en Logística y Dirección de la Cadena de Suministro | UPAEP), con el apoyo del **Observatorio Ciudadano de Irapuato**.
+## Actualizar desde GitHub Desktop
 
-## Publicación
-1. Subir el contenido de esta carpeta a un repositorio privado de GitHub.
-2. Desplegar `app.py` desde Streamlit Community Cloud.
-3. El repositorio incluye `data/accidentes.xlsx` (Irapuato) y `data/plantilla_municipal.xlsx`.
-4. Para otro municipio, seleccionarlo y cargar su Excel desde la interfaz. Opcionalmente, guardar una base persistente como `data/municipios/11XXX.xlsx`.
+1. Descomprime el ZIP en una carpeta temporal. En GitHub Desktop abre tu repositorio existente y usa **Repository → Show in Explorer**.
+2. Copia el **contenido** de la carpeta `Accidentes-main` del ZIP (incluyendo `.streamlit`, `.github` y archivos ocultos) a la raíz de tu repositorio. Reemplaza los archivos existentes cuando Windows lo solicite; no borres la carpeta `.git` ni tus bases municipales adicionales.
+3. En GitHub Desktop revisa Changes, escribe `V10 - cobertura nacional y análisis espacial`, pulsa **Commit to main** (o tu rama de publicación) y **Push origin**.
+4. En Streamlit Community Cloud conserva `app.py` como punto de entrada. El cambio de `requirements.txt` instala las dependencias. Si es necesario, reinicia la app desde Manage app. Se recomienda Python 3.11 o 3.12.
+5. Primero prueba Guanajuato → Irapuato. Después selecciona otra entidad y municipio: debe aparecer su límite cuando INEGI esté disponible, sin reutilizar la base de Irapuato. Carga una base de ese territorio o ATUS.
 
-## Estructura de datos
-Una fila por accidente, encabezados en la primera fila. Usa la plantilla `data/plantilla_municipal.xlsx`.
+### Prueba local (Windows PowerShell)
 
-**Obligatorias:** FECHA, HORA, COLONIA, CALLE1, CALLE2, LATITUD, LONGITUD, VEHÍCULOS PARTICIPANTES, TIPO DE ACCIDENTE, CAUSA.
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m streamlit run app.py
+```
 
-**Opcionales:** DIA, MES, AÑO (se derivan de FECHA).
+### Fuentes de datos y cobertura
 
-- FECHA: fecha Excel o AAAA-MM-DD.
-- HORA: hora Excel, HH:MM o HH:MM:SS (24 h); N/E o vacío si se desconoce.
-- LATITUD/LONGITUD: números decimales con signo, no grados/minutos/segundos.
-- N/E: se trata como información faltante, no como categoría de accidente.
-- No cargar datos personales.
+- `data/accidentes.xlsx`: archivo original de Irapuato, 8,140 filas, conservado sin cambios. No representa otros municipios. Para el artículo 2020–2025 selecciona ese periodo explícitamente; en V8 todas las estadísticas usaban coordenadas dentro del límite. Para replicarlo, elige **Solo coordenadas dentro del municipio (compatible V8)** y desactiva homologaciones nuevas si procede. El mapa y los indicadores ahora se sincronizan con la zona activa.
+- `data/municipios/CVEGEO.xlsx`: almacenamiento opcional de bases municipales, clave de cinco dígitos; prevalece sobre la base predeterminada de Irapuato. No se guardan automáticamente las cargas web.
+- **ATUS**: descarga los CSV oficiales o ZIP anuales de [INEGI ATUS](https://www.inegi.org.mx/programas/accidentes/) / [descarga masiva](https://www.inegi.org.mx/app/descarga/ficha.html?ag=0&f=csv&tit=81640), elige la fuente ATUS e impórtalos. Se reconocen ID_ENTIDAD/ID_MUNICIPIO y CVE_ENT/CVE_MUN (también EDO/MPIO). Se filtra por clave; el resumen por municipio/año permite comparar. No incluye automáticamente todos los microdatos nacionales ni los geocodifica. Los archivos tabulares normalmente no incluyen coordenadas individuales; sin ellas se habilitan estadísticas, no mapas de puntos. INEGI publica coordenadas para municipios seleccionados desde 2019. Revisa diccionarios de cada año, especialmente certificados cero, códigos de no especificado y unidades. Los archivos grandes deben dividirse por año (carga máxima 200 MB; ZIP descomprimido máximo 600 MB). No combines archivos que se superponen en años o cobertura.
+- **VMRC/población**: importa una tabla anual CSV/XLSX con `CVEGEO,ANIO,VEHICULOS,POBLACION,FUENTE`. Una fila por municipio y año; faltantes no se imputan. Se entrega `data/denominadores_ejemplo.csv` con la cifra de 2025 de Irapuato proporcionada por el autor, pendiente de cotejo. La tasa usa los registros anuales antes de filtros y no acredita un año completo. No usar el ejemplo para otros años. Fuente: [VMRC](https://www.inegi.org.mx/programas/vehiculosmotor/).
+- **Comparación territorial**: importa ATUS o un resumen independiente con `CVEGEO,ANIO,Accidentes` (una fila por clave/año). No mezcla fuentes ni reemplaza faltantes por cero. El análisis se hace por conteos; las tasas se presentan para el municipio seleccionado.
 
-## Periodos del día
-- Madrugada: 00:00–05:59
-- Mañana: 06:00–11:59
-- Tarde: 12:00–17:59
-- Noche: 18:00–23:59
+### Catálogo y límites
 
-## Validación geográfica
-Se consulta el límite municipal INEGI. Los registros sin coordenadas válidas o fuera del polígono se excluyen de todos los mapas y estadísticas y se registran en auditoría. Si INEGI no responde, el análisis se detiene para no mostrar resultados con límites aproximados.
+[Servicio oficial INEGI](https://www.inegi.org.mx/servicios/catalogounico/): `https://gaia.inegi.org.mx/wscatgeo/v2/mgem/{cve_ent}` (catálogo) y `.../geo/mgem/{cvegeo}` (geometría). Selección dinámica de entidad y municipio. La validación reconoce polígonos en México, no solo Guanajuato, y contrasta la clave cuando está presente. Sin límite, la app muestra datos tabulares con advertencia; no crea mapas con límites inventados.
 
-## Notas
-La base de Irapuato incluida proviene del Excel actualizado entregado para esta versión. La selección de municipio no cambia la procedencia de los datos. Las cargas temporales no se guardan automáticamente en GitHub. El archivo de datos original se conserva.
+Se puede guardar un respaldo desde una computadora con internet:
+
+```powershell
+.venv\Scripts\python scripts\actualizar_territorio.py --todos --municipio 11017 --municipio 14039
+```
+
+Los JSON oficiales van en `data/catalogos/11.json` (por estado); las geometrías GeoJSON WGS84 con propiedad `cvegeo` en `data/limites/11017.geojson`. También se pueden cargar respaldos desde la interfaz cuando el servicio falla. Solo se incluye el catálogo de Guanajuato como respaldo inicial heredado del repositorio; el resto se solicita al servicio. No se distribuyen límites sin verificar. Para uso offline debes obtener los respaldos antes de perder conectividad. El fondo OpenStreetMap requiere acceso a internet.
+
+## Estructura de datos municipales
+
+Una fila por accidente. Excel `.xlsx` o CSV con encabezados: FECHA, HORA, COLONIA, CALLE1, CALLE2, LATITUD, LONGITUD, VEHÍCULOS PARTICIPANTES, TIPO DE ACCIDENTE, CAUSA. Columnas sin información: N/E o vacías. La plantilla básica se conserva. La avanzada añade folio anónimo, clave, severidad, víctimas, iluminación, clima, superficie, velocidad, configuración y dispositivos de protección. La interfaz calcula severidad/víctimas si existen; otros campos avanzados quedan disponibles en la plantilla para estudios futuros. No subir datos personales. Fechas ISO AAAA-MM-DD o fecha Excel; horas de 24 horas. Madrugada 00–05, mañana 06–11, tarde 12–17, noche 18–23.
+
+## Métodos y reproducibilidad
+
+- Auditoría: fechas inválidas, coordenadas faltantes/no numéricas, inválidas (rango mundial y 0,0), fuera y dentro, límite no disponible; candidatos a duplicado exacto sin eliminación automática. La categoría original se conserva. Las equivalencias conservadoras se pueden apagar o ampliar por CSV (`CAMPO,ORIGINAL,HOMOLOGADO`).
+- Universo estadístico municipal: fechas válidas, excluye puntos fuera del límite, conserva registros sin ubicación verificable bajo pertenencia municipal declarada. Universo V8: solo dentro del polígono. Sin límite no hay verificación. Pertenencia de un punto no demuestra precisión de geocodificación. En una zona dibujada solo entran puntos ubicables.
+- Calor visual y agrupaciones: todos los puntos elegibles. Capa individual: todos hasta 20,000; por encima se desactiva, no se muestra una muestra como si fuera la población completa. Los conteos no son tasas de riesgo.
+- Matriz hora × día (CSV, HTML, JPG 300 dpi); estadísticas descriptivas e intersecciones por pares de nombres; los faltantes de cobertura temporal no equivalen a cero.
+- KDE aproximada por malla regular y convolución gaussiana, proyección azimutal equidistante local; ancho de banda y tamaño de celda en metros; densidad en eventos/km², sin corrección de bordes ni exposición. GeoJSON con celdas y valores.
+- DBSCAN: coordenadas métricas, epsilon y mínimo de muestras configurables; límite 30,000 eventos. Ruido = -1. Es agrupamiento exploratorio.
+- Moran global y local, Getis-Ord Gi*: cuadrícula métrica que incluye celdas de conteo cero dentro/intersectantes del territorio elegido, vecinos reina; Moran estandarizado por fila, Gi* pesos binarios con foco incluido. Prueba de permutación global bilateral con semilla fija 42; p=(extremos+1)/(permutaciones+1); BH para comparaciones múltiples locales. No es la prueba condicional local de PySAL; no confundir con sus p-valores. Las celdas de borde pueden tener áreas distintas. Máximo 4,000 celdas de envolvente. Aumenta el tamaño de celda si se supera el límite. Resultados sensibles a resolución, escala, cobertura y distribución de la red vial. No implican causalidad o riesgo ajustado por exposición. Los módulos necesitan validación metodológica para publicación.
+- Exportación: manifiesto JSON con SHA-256 de fuente, geometría, filtros, auditoría, equivalencias y parámetros ejecutados; Excel de tablas agregadas; GeoJSON de límite y mallas; CSV de agrupamientos y estadísticos. Los registros excluidos tienen descarga de auditoría. La base original no se modifica.
+
+## Verificación y limitaciones de esta entrega
+
+Se ejecutaron pruebas unitarias con Python sobre la base original, catálogos y geometrías sintéticos, importación ATUS de prueba, clasificación y métodos espaciales. No se pudo ejecutar Streamlit ni consultar INEGI desde el entorno de construcción: no había paquetes Streamlit/streamlit-folium ni conectividad de red. El servicio se usa conforme a documentación oficial; se necesita probar la integración real en tu despliegue. Las geometrías sintéticas de pruebas no son límites oficiales ni se usan en producción. No se incluyeron descargas nacionales masivas, conexión directa a API VMRC, pronósticos, segmentos viales ni evaluación causal de intervenciones. No se instalaron DuckDB ni Parquet; los CSV ATUS se procesan por bloques con Pandas. No se cambió el repositorio remoto.
+
+Pruebas: `python -m pip install pytest` y `python -m pytest -q`. El workflow de GitHub incluido comprueba el código al hacer push (si Actions está habilitado).
